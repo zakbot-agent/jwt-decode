@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JWT Decode</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --border: #30363d;
+    --text: #e6edf3; --dim: #8b949e; --accent: #58a6ff;
+    --red: #f85149; --green: #3fb950; --yellow: #d29922;
+    --purple: #bc8cff; --orange: #f0883e; --cyan: #39d2c0;
+    --header-color: #bc8cff; --payload-color: #58a6ff; --sig-color: #f0883e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 1.6rem; margin-bottom: 8px; }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--dim); font-size: 0.85rem; margin-bottom: 24px; }
+  .tabs { display: flex; gap: 0; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+  .tab { padding: 10px 24px; cursor: pointer; color: var(--dim); border-bottom: 2px solid transparent; transition: all 0.2s; font-family: inherit; background: none; border-top: none; border-left: none; border-right: none; font-size: 0.9rem; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  textarea, input[type="text"] { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 12px; font-family: inherit; font-size: 0.9rem; resize: vertical; outline: none; }
+  textarea:focus, input:focus { border-color: var(--accent); }
+  textarea { min-height: 100px; }
+  .token-visual { background: var(--surface); border-radius: 8px; padding: 16px; margin: 16px 0; word-break: break-all; font-size: 0.85rem; line-height: 1.6; }
+  .token-visual .header { color: var(--header-color); }
+  .token-visual .payload { color: var(--payload-color); }
+  .token-visual .signature { color: var(--sig-color); }
+  .token-visual .dot { color: var(--dim); font-weight: bold; }
+  .section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin: 12px 0; overflow: hidden; }
+  .section-title { padding: 10px 16px; font-weight: bold; font-size: 0.85rem; border-bottom: 1px solid var(--border); }
+  .section-title.header-title { color: var(--header-color); background: rgba(188,140,255,0.05); }
+  .section-title.payload-title { color: var(--payload-color); background: rgba(88,166,255,0.05); }
+  .section-title.sig-title { color: var(--sig-color); background: rgba(240,136,62,0.05); }
+  .section-body { padding: 12px 16px; }
+  .claim { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(48,54,61,0.5); }
+  .claim:last-child { border-bottom: none; }
+  .claim-key { color: var(--cyan); }
+  .claim-val { color: var(--text); text-align: right; max-width: 60%; word-break: break-all; }
+  .status { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; margin: 8px 0; }
+  .status.valid { background: rgba(63,185,80,0.15); color: var(--green); }
+  .status.expired { background: rgba(248,81,73,0.15); color: var(--red); }
+  .status.none { background: rgba(210,153,34,0.15); color: var(--yellow); }
+  #countdown { font-size: 1.1rem; font-weight: bold; margin: 8px 0; }
+  .form-row { display: flex; gap: 12px; margin-bottom: 12px; align-items: center; }
+  .form-row label { min-width: 80px; color: var(--dim); font-size: 0.85rem; }
+  .form-row input { flex: 1; }
+  .btn { background: var(--accent); color: var(--bg); border: none; padding: 10px 24px; border-radius: 8px; cursor: pointer; font-family: inherit; font-weight: bold; font-size: 0.9rem; transition: opacity 0.2s; }
+  .btn:hover { opacity: 0.85; }
+  .verify-section { margin-top: 16px; display: flex; gap: 12px; align-items: center; }
+  .verify-section input { flex: 1; }
+  .verify-result { font-weight: bold; margin-left: 8px; }
+  .verify-result.ok { color: var(--green); }
+  .verify-result.fail { color: var(--red); }
+  #genOutput { margin-top: 16px; padding: 12px; background: var(--surface); border-radius: 8px; word-break: break-all; display: none; color: var(--green); }
+  .error { color: var(--red); font-size: 0.85rem; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1><span>{</span> JWT Decode <span>}</span></h1>
+  <p class="subtitle">Decode, verify & generate JSON Web Tokens</p>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="decode">Decode</button>
+    <button class="tab" data-tab="generate">Generate</button>
+  </div>
+
+  <!-- DECODE PANEL -->
+  <div id="decode" class="panel active">
+    <textarea id="tokenInput" placeholder="Paste your JWT token here..." spellcheck="false"></textarea>
+    <div id="tokenVisual" class="token-visual" style="display:none"></div>
+    <div id="expStatus"></div>
+    <div id="countdown"></div>
+    <div id="decodeResult"></div>
+    <div class="verify-section">
+      <input type="text" id="secretInput" placeholder="HMAC secret for verification...">
+      <button class="btn" onclick="verify()">Verify</button>
+      <span id="verifyResult" class="verify-result"></span>
+    </div>
+    <div id="decodeError" class="error"></div>
+  </div>
+
+  <!-- GENERATE PANEL -->
+  <div id="generate" class="panel">
+    <div class="form-row"><label>Subject</label><input type="text" id="genSub" placeholder="user123"></div>
+    <div class="form-row"><label>Issuer</label><input type="text" id="genIss" placeholder="my-app"></div>
+    <div class="form-row"><label>Audience</label><input type="text" id="genAud" placeholder="api.example.com"></div>
+    <div class="form-row"><label>Expiration</label><input type="text" id="genExp" placeholder="1h (30s, 15m, 1h, 7d)"></div>
+    <div class="form-row"><label>Secret</label><input type="text" id="genSecret" placeholder="your-secret-key (required)"></div>
+    <button class="btn" onclick="generate()">Generate JWT</button>
+    <div id="genOutput"></div>
+    <div id="genError" class="error"></div>
+  </div>
+</div>
+
+<script>
+  // Tabs
+  document.querySelectorAll('.tab').forEach(t => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      document.getElementById(t.dataset.tab).classList.add('active');
+    });
+  });
+
+  let countdownInterval = null;
+
+  // Real-time decode
+  document.getElementById('tokenInput').addEventListener('input', () => {
+    const token = document.getElementById('tokenInput').value.trim();
+    if (!token) {
+      document.getElementById('tokenVisual').style.display = 'none';
+      document.getElementById('decodeResult').innerHTML = '';
+      document.getElementById('expStatus').innerHTML = '';
+      document.getElementById('countdown').innerHTML = '';
+      document.getElementById('decodeError').innerHTML = '';
+      if (countdownInterval) clearInterval(countdownInterval);
+      return;
+    }
+    decodeLive(token);
+  });
+
+  async function decodeLive(token) {
+    document.getElementById('decodeError').innerHTML = '';
+    try {
+      const res = await fetch('/api/decode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token })
+      });
+      const data = await res.json();
+      if (data.error) { document.getElementById('decodeError').innerHTML = data.error; return; }
+      renderDecode(token, data);
+    } catch (e) {
+      document.getElementById('decodeError').innerHTML = e.message;
+    }
+  }
+
+  function renderDecode(token, data) {
+    const parts = token.split('.');
+    const vis = document.getElementById('tokenVisual');
+    vis.style.display = 'block';
+    vis.innerHTML = `<span class="header">${esc(parts[0])}</span><span class="dot">.</span><span class="payload">${esc(parts[1])}</span><span class="dot">.</span><span class="signature">${esc(parts[2] || '')}</span>`;
+
+    let html = '';
+    // Header
+    html += renderSection('HEADER', 'header-title', data.header);
+    // Payload
+    html += renderSection('PAYLOAD', 'payload-title', data.payload);
+    // Signature
+    html += `<div class="section"><div class="section-title sig-title">SIGNATURE</div><div class="section-body"><div class="claim"><span class="claim-key">algorithm</span><span class="claim-val">${esc(data.header.alg)}</span></div><div class="claim"><span class="claim-key">base64url</span><span class="claim-val">${esc(data.signature.substring(0,50))}${data.signature.length > 50 ? '...' : ''}</span></div></div></div>`;
+    document.getElementById('decodeResult').innerHTML = html;
+
+    // Expiration
+    const exp = data.expiration;
+    const statusEl = document.getElementById('expStatus');
+    const cdEl = document.getElementById('countdown');
+    if (countdownInterval) clearInterval(countdownInterval);
+
+    if (exp.remaining === null) {
+      statusEl.innerHTML = '<span class="status none">No expiration set</span>';
+      cdEl.innerHTML = '';
+    } else if (exp.expired) {
+      statusEl.innerHTML = '<span class="status expired">EXPIRED</span>';
+      cdEl.innerHTML = '';
+    } else {
+      statusEl.innerHTML = '<span class="status valid">VALID</span>';
+      const expTime = data.payload.exp;
+      function updateCd() {
+        const rem = expTime - Math.floor(Date.now() / 1000);
+        if (rem <= 0) { cdEl.innerHTML = '<span style="color:var(--red)">Expired!</span>'; statusEl.innerHTML = '<span class="status expired">EXPIRED</span>'; clearInterval(countdownInterval); return; }
+        const h = Math.floor(rem / 3600), m = Math.floor((rem % 3600) / 60), s = rem % 60;
+        cdEl.innerHTML = `<span style="color:var(--green)">${h}h ${m}m ${s}s remaining</span>`;
+      }
+      updateCd();
+      countdownInterval = setInterval(updateCd, 1000);
+    }
+  }
+
+  function renderSection(title, cls, obj) {
+    let html = `<div class="section"><div class="section-title ${cls}">${title}</div><div class="section-body">`;
+    for (const [k, v] of Object.entries(obj)) {
+      let display = typeof v === 'object' ? JSON.stringify(v) : String(v);
+      if ((k === 'exp' || k === 'iat' || k === 'nbf') && typeof v === 'number') {
+        display = `${new Date(v * 1000).toISOString()} (${v})`;
+      }
+      html += `<div class="claim"><span class="claim-key">${esc(k)}</span><span class="claim-val">${esc(display)}</span></div>`;
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  async function verify() {
+    const token = document.getElementById('tokenInput').value.trim();
+    const secret = document.getElementById('secretInput').value;
+    const el = document.getElementById('verifyResult');
+    if (!token || !secret) { el.className = 'verify-result fail'; el.textContent = 'Token and secret required'; return; }
+    try {
+      const res = await fetch('/api/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, secret })
+      });
+      const data = await res.json();
+      if (data.error) { el.className = 'verify-result fail'; el.textContent = data.error; return; }
+      el.className = data.valid ? 'verify-result ok' : 'verify-result fail';
+      el.textContent = data.valid ? 'VALID' : 'INVALID';
+    } catch (e) { el.className = 'verify-result fail'; el.textContent = e.message; }
+  }
+
+  async function generate() {
+    const secret = document.getElementById('genSecret').value;
+    const errEl = document.getElementById('genError');
+    const outEl = document.getElementById('genOutput');
+    errEl.innerHTML = ''; outEl.style.display = 'none';
+    if (!secret) { errEl.innerHTML = 'Secret is required'; return; }
+    const body = { secret };
+    const sub = document.getElementById('genSub').value; if (sub) body.sub = sub;
+    const iss = document.getElementById('genIss').value; if (iss) body.iss = iss;
+    const aud = document.getElementById('genAud').value; if (aud) body.aud = aud;
+    const exp = document.getElementById('genExp').value; if (exp) body.exp = exp;
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data.error) { errEl.innerHTML = data.error; return; }
+      outEl.style.display = 'block';
+      outEl.textContent = data.token;
+    } catch (e) { errEl.innerHTML = e.message; }
+  }
+
+  function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+</script>
+</body>
+</html>

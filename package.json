@@ -1,0 +1,21 @@
+{
+  "name": "jwt-decode",
+  "version": "1.0.0",
+  "description": "Decode, inspect, verify and generate JWT tokens. CLI + Web UI. Zero dependencies.",
+  "main": "dist/index.js",
+  "bin": {
+    "jwt-decode": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "keywords": [
+    "jwt",
+    "decode",
+    "token",
+    "cli"
+  ],
+  "author": "Zakaria Kone",
+  "license": "MIT"
+}
